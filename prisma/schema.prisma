@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum PriceType {
+  FREE
+  PAID
+}
+
+enum EventStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  passwordHash String?
+  role         Role        @default(USER)
+  createdAt    DateTime    @default(now())
+  events       Event[]
+  reviews      Review[]
+  favorites    Favorite[]
+  reports      Report[]
+}
+
+model Event {
+  id               String      @id @default(cuid())
+  title            String
+  description      String
+  category         String
+  startAt          DateTime
+  endAt            DateTime
+  priceType        PriceType
+  priceAmount      Float?
+  currency         String      @default("CLP")
+  address          String
+  lat              Float
+  lng              Float
+  organizerName    String
+  organizerContact String?
+  status           EventStatus @default(PENDING)
+  createdById      String
+  createdBy        User        @relation(fields: [createdById], references: [id])
+  views            Int         @default(0)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  reviews          Review[]
+  favorites        Favorite[]
+  reports          Report[]
+
+  @@index([status, startAt])
+  @@index([lat, lng])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+}
+
+model Favorite {
+  userId  String
+  eventId String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([userId, eventId])
+}
+
+model Report {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String?
+  reason    String
+  details   String?
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model GeocodeCache {
+  id        String   @id @default(cuid())
+  query     String   @unique
+  address   String
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
